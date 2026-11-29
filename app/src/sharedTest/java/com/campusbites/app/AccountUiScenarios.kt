@@ -13,6 +13,15 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.campusbites.app.data.CampusDatabase
 import com.campusbites.app.domain.CampusService
 import com.campusbites.app.ui.*
+import com.campusbites.app.data.Conversation
+import com.campusbites.app.data.Message
+import com.campusbites.app.domain.Person
+import com.campusbites.app.domain.World
+import com.campusbites.app.messaging.ChatContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.runBlocking
 import org.junit.*
 import org.junit.runner.RunWith
@@ -75,6 +84,29 @@ abstract class AccountUiScenarios {
         compose.onNodeWithText("Use your @ciit.edu.ph email to join CIIT.",substring=true).assertExists()
         model.viewModelScope.cancel()
         db.close()
+    }
+
+    @Test fun longConversationKeepsComposerReachable() {
+        val buyer=Person("buyer","Alex","alex@ciit.edu.ph","CIIT-001","Student",true,"",0)
+        val seller=Person("seller","Sam","sam@ciit.edu.ph","CIIT-002","Student",true,"",0)
+        val world=World(ready=true,me=buyer,people=listOf(buyer,seller),
+            conversations=listOf(Conversation("chat",buyer.id,seller.id,0,80)),
+            messages=(1..80).map {Message("message-$it","token-$it","chat",seller.id,"Message $it",it.toLong())})
+        var sent=""
+        compose.setContent {
+            CampusTheme {
+                Box(Modifier.height(500.dp)) {
+                    ChatContent(world,"chat",onRefresh={}) {body,_,saved->sent=body;saved()}
+                }
+            }
+        }
+        compose.onNodeWithText("Message 80").assertIsDisplayed()
+        compose.onNodeWithText("Write a message").assertIsDisplayed().performTextInput("Pickup at noon?")
+        compose.onNodeWithText("Send").assertIsDisplayed().performClick()
+        compose.runOnIdle {org.junit.Assert.assertEquals("Pickup at noon?",sent)}
+        val draft=compose.onNode(hasSetTextAction() and hasText("Write a message"))
+            .fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+        org.junit.Assert.assertEquals("",draft)
     }
 
     @Test fun passwordsAreNotRestoredButEmailDraftIs() {

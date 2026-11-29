@@ -4,9 +4,16 @@ import com.campusbites.app.ui.*
 import com.campusbites.app.config.SchoolConfig
 import com.campusbites.app.profile.PasswordForm
 import com.campusbites.app.seller.ListingStates
+import com.campusbites.app.seller.SellerApplicationSummary
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,29 +25,86 @@ import com.campusbites.app.domain.*
 fun AdminDashboard(w: World,go: (String)->Unit) {
     val metrics=listOf(
         Triple("Registered students",w.people.count {it.role=="Student"},"students"),
-        Triple("Approved sellers",w.sellers.size,"students"),
-        Triple("Pending applications",w.applications.count {it.status=="Pending"},"applications"),
+        Triple("Approved sellers",w.sellers.size,"applications/Approved"),
+        Triple("Pending applications",w.applications.count {it.status=="Pending"},"applications/Pending"),
         Triple("Public listings",w.products.count {w.orderable(it)},"listings"),
-        Triple("Pending orders",w.orders.count {it.status=="Pending"},"adminOrders"),
-        Triple("Completed orders",w.orders.count {it.status=="Completed"},"adminOrders")
+        Triple("Pending orders",w.orders.count {it.status=="Pending"},"adminOrders/Pending"),
+        Triple("Completed orders",w.orders.count {it.status=="Completed"},"adminOrders/Completed")
     )
-    val scale=androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceAtLeast(1f)
-    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-        columns=androidx.compose.foundation.lazy.grid.GridCells.Adaptive((170*scale).dp),
-        contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        item(span={androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan)}) {Heading("Campus overview",w.settings?.campus.orEmpty())}
-        item(span={androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan)}) {Info("Review seller applications, manage listings and keep your campus marketplace running smoothly.")}
-        items(metrics.size) {i->val (label,count,target)=metrics[i]; Panel(label,{go(target)}) {Text(count.toString(),style=MaterialTheme.typography.headlineLarge)}}
-        item(span={androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan)}) {Text("Student and seller totals include suspended accounts. Public listings exclude removed, hidden, sold-out and suspended-owner listings.")}
+    val pending=w.applications.count {it.status=="Pending"}
+    val metricIcons=listOf(Icons.Outlined.People,Icons.Outlined.Storefront,Icons.Outlined.Store,
+        Icons.Outlined.Restaurant,Icons.Outlined.Schedule,Icons.Outlined.CheckCircle)
+    Screen {
+        Heading("Admin dashboard",w.settings?.campus.orEmpty()+" · Campus marketplace")
+        Card(modifier=Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.primaryContainer)) {
+            Column(Modifier.padding(20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("Seller applications",style=MaterialTheme.typography.labelLarge)
+                Text(if(pending==0) "You're all caught up" else "$pending awaiting review",
+                    style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
+                Text(if(pending==0) "New seller requests will appear here." else "Review student shops before they start selling.",
+                    style=MaterialTheme.typography.bodyMedium)
+                TextButton(onClick={go("applications/Pending")},colors=ButtonDefaults.textButtonColors(contentColor=Ink)) {
+                    Text("Review applications")
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.AutoMirrored.Outlined.ArrowForward,null,Modifier.size(18.dp))
+                }
+            }
+        }
+        Text("Marketplace overview",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+        BoxWithConstraints {
+            val columns=if(maxWidth<340.dp || LocalDensity.current.fontScale>1.2f) 1 else 2
+            Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                metrics.withIndex().chunked(columns).forEach { rowItems ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        rowItems.forEach { (index,metric) ->
+                            val (label,count,target)=metric
+                            Card(onClick={go(target)},modifier=Modifier.weight(1f).fillMaxHeight(),
+                                colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)) {
+                                Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
+                                        verticalAlignment=Alignment.CenterVertically) {
+                                        Icon(metricIcons[index],null,Modifier.size(22.dp),tint=MaterialTheme.colorScheme.secondary)
+                                        Icon(Icons.AutoMirrored.Outlined.ArrowForward,null,Modifier.size(18.dp),
+                                            tint=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text(label,style=MaterialTheme.typography.bodyMedium,minLines=if(columns==2) 2 else 1)
+                                    Text(count.toString(),style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Administration",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+        Panel {
+            Text("Activity & settings",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+            Text("View moderation history or manage your administrator account.",style=MaterialTheme.typography.bodyMedium)
+            Secondary("View activity logs") {go("logs")}
+            Secondary("Administrator settings") {go("settings")}
+        }
+        Text("Student and seller totals include suspended accounts. Public listings exclude removed, hidden, sold-out and suspended-owner listings.",
+            style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+@Composable
+private fun AdminDetailBack(enabled: Boolean,onBack: ()->Unit) {
+    val register=LocalBackInterceptor.current
+    val currentBack by rememberUpdatedState(onBack)
+    DisposableEffect(enabled,register) {
+        register(if(enabled) ({currentBack()}) else null)
+        onDispose {register(null)}
+    }
+    BackHandler(enabled) {currentBack()}
+}
+
 @Composable
 fun AdminStudents(vm: CampusViewModel,w: World) {
     var query by rememberSaveable {mutableStateOf("")}
     var status by rememberSaveable {mutableStateOf("All")}
     var sellerStatus by rememberSaveable {mutableStateOf("All")}
     var selected by rememberSaveable {mutableStateOf<String?>(null)}
-    BackHandler(selected!=null) {selected=null}
+    AdminDetailBack(selected!=null) {selected=null}
     fun capability(id: String): String = if(w.sellers.any {it.userId==id}) "Approved" else w.applications.firstOrNull {it.userId==id}?.status ?: "Not applied"
     val student=w.people.firstOrNull {it.id==selected && it.role=="Student"}
     Screen {
@@ -73,13 +137,13 @@ fun AdminStudents(vm: CampusViewModel,w: World) {
     }
 }
 @Composable
-fun AdminApplications(vm: CampusViewModel,w: World) {
+fun AdminApplications(vm: CampusViewModel,w: World,initialFilter: String="Pending") {
     var selected by rememberSaveable {mutableStateOf<String?>(null)}
-    var filter by rememberSaveable {mutableStateOf("Pending")}
+    var filter by rememberSaveable {mutableStateOf(initialFilter)}
     val app=w.applications.firstOrNull {it.id==selected}
-    BackHandler(selected!=null) {selected=null}
+    AdminDetailBack(selected!=null) {selected=null}
     Screen {
-        Heading("Seller applications")
+        Heading(if(app==null) "Seller applications" else "Review seller application",if(app==null) "Review applications before students can sell." else "Check the proposed shop, categories and marketplace agreement.")
         if(app==null) {
             Choices("Status",listOf("Pending","All","Approved","Rejected"),filter){filter=it}
             val list=w.applications.filter {filter=="All" || it.status==filter}
@@ -87,17 +151,15 @@ fun AdminApplications(vm: CampusViewModel,w: World) {
             list.forEach {a->Panel(a.shop,{selected=a.id}) {Text(a.name+" · "+a.studentId);Status(a.status);Text(date(a.submittedAt))}}
         } else {
             Secondary("Back to applications") {selected=null}
-            Panel(app.shop) {
+            Panel("Applicant details") {
                 Status(app.status)
                 Text(app.name);Text(app.studentId);Text(app.email)
-                Text("Categories: "+app.categories.replace("|",", "))
-                Text(app.reason)
                 Text("Submitted "+date(app.submittedAt))
-                Text("Rules version "+app.agreementVersion+" agreed "+date(app.acceptedAt))
                 app.decidedAt?.let {Text("Reviewed "+date(it))}
                 app.reviewer?.let {Text("Reviewer: "+w.person(it)?.name)}
                 if(app.rejection.isNotBlank()) Text("Rejection reason: "+app.rejection)
             }
+            SellerApplicationSummary(app)
             val active=w.person(app.userId)?.active==true
             if(!active) Info("Reactivate the applicant before approving or rejecting.")
             if(app.status=="Pending") {
@@ -119,7 +181,7 @@ fun AdminListings(vm: CampusViewModel,w: World) {
     var lifecycle by rememberSaveable {mutableStateOf("All")}
     var moderation by rememberSaveable {mutableStateOf("All")}
     val p=w.products.firstOrNull {it.id==selected}
-    BackHandler(selected!=null) {selected=null}
+    AdminDetailBack(selected!=null) {selected=null}
     Screen {
         Heading("Food listings")
         if(p==null) {

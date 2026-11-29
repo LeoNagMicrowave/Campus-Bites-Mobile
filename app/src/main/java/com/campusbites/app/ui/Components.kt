@@ -18,6 +18,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.dp
 import com.campusbites.app.CampusApplication
@@ -39,10 +42,11 @@ val LocalBackInterceptor=staticCompositionLocalOf<((()->Unit)?)->Unit> { {} }
 @Composable
 fun CampusTheme(content: @Composable ()->Unit) {
     MaterialTheme(
-        colorScheme=lightColorScheme(primary=Yellow,onPrimary=Ink,primaryContainer=Color(0xFFFFE9A1),
+        colorScheme=lightColorScheme(primary=Ink,onPrimary=Cream,primaryContainer=Color(0xFFFFE9A1),
             onPrimaryContainer=Ink,secondary=Color(0xFF346939),onSecondary=Color.White,
             secondaryContainer=Color(0xFFE4EFDE),onSecondaryContainer=Ink,outlineVariant=Color(0xFFD7D1BE),
             background=Cream,onBackground=Ink,surface=Color(0xFFFFFDFD),onSurface=Ink,
+            surfaceVariant=Color(0xFFEAE4D5),onSurfaceVariant=Color(0xFF5D584F),
             error=Red,outline=Color(0xFF827B6B)),
         shapes=Shapes(extraSmall=RoundedCornerShape(12.dp),small=RoundedCornerShape(12.dp),medium=RoundedCornerShape(20.dp),large=RoundedCornerShape(24.dp)),
         content={Surface(Modifier.fillMaxSize(),color=Cream,contentColor=Ink,content=content)}
@@ -58,18 +62,18 @@ fun Screen(content: @Composable ColumnScope.()->Unit) {
 @Composable
 fun Heading(title: String,subtitle: String="") {
     Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        Text(title,style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
+        Text(title,modifier=Modifier.semantics {heading()},style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold)
         if(subtitle.isNotBlank()) Text(subtitle,style=MaterialTheme.typography.bodyMedium)
     }
 }
 @Composable
-fun Panel(title: String="",onClick: (() -> Unit)?=null,content: @Composable ColumnScope.()->Unit) {
-    val m=Modifier.fillMaxWidth()
-    Card(modifier=if(onClick!=null) m.clickable(onClick=onClick) else m,
-        colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface),
-        border=BorderStroke(1.dp,Ink.copy(alpha=.2f))) {
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            if(title.isNotEmpty()) Text(title,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+fun Panel(title: String="", onClick: (() -> Unit)?=null, modifier: Modifier = Modifier, titleMinLines: Int = 1, content: @Composable ColumnScope.()->Unit) {
+    val m = Modifier.fillMaxWidth().then(modifier)
+    Card(modifier = if (onClick != null) m.clickable(role=Role.Button,onClick = onClick) else m,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, Ink.copy(alpha = .2f))) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (title.isNotEmpty()) Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, minLines = titleMinLines)
             content()
         }
     }
@@ -105,7 +109,7 @@ fun Status(value: String) {
 }
 @Composable
 fun Action(label: String,enabled: Boolean=true,onClick: ()->Unit) {
-    Button(onClick=onClick,enabled=enabled && !LocalBusy.current,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(label) }
+    Button(onClick=onClick,enabled=enabled && !LocalBusy.current,colors=ButtonDefaults.buttonColors(containerColor=Yellow,contentColor=Ink),modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) { Text(label) }
 }
 @Composable
 fun Secondary(label: String,enabled: Boolean=true,onClick: ()->Unit) {
@@ -151,7 +155,7 @@ fun ConfirmAction(label: String,detail: String,reasonRequired: Boolean=false,ena
             title={ Text(label) },text={
                 Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Text(detail)
-                    if(reasonRequired) OutlinedTextField(reason,{ reason=it },label={ Text("Reason (5–1000 characters)") },modifier=Modifier.fillMaxWidth())
+                    if(reasonRequired) OutlinedTextField(reason,{ reason=it },enabled=!busy,label={ Text("Reason (5–1000 characters)") },isError=reason.isNotEmpty() && reason.trim().length !in 5..1000,modifier=Modifier.fillMaxWidth())
                     LocalNotice.current?.let { Text(it,color=Red) }
                 }
             },confirmButton={ TextButton({ onConfirm(reason,{open=false}) },enabled=!LocalBusy.current && (!reasonRequired || reason.trim().length in 5..1000)) { Text("Confirm",color=Ink) } },

@@ -84,8 +84,9 @@ fun ProductDetails(vm: CampusViewModel,w: World,id: String,go: (String)->Unit) {
             review=PurchaseReview(p,w.person(p.ownerId)?.name.orEmpty(),w.shop(p.ownerId),count!!,token)
         }
     }
+    val busy=LocalBusy.current
     review?.let {r->
-        AlertDialog(onDismissRequest={review=null},title={Text("Confirm cash-on-pickup order")},text={
+        AlertDialog(onDismissRequest={if(!busy) review=null},title={Text("Confirm cash-on-pickup order")},text={
             Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState()).padding(4.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(r.product.name+" × "+r.quantity)
                 Text(r.shop+" · "+r.sellerName)
@@ -98,6 +99,6 @@ fun ProductDetails(vm: CampusViewModel,w: World,id: String,go: (String)->Unit) {
             var result=""
             vm.action("Order placed",{review=null;token=newId();go("order/"+result)}) {s->result=place(s,r)}
         },enabled=!LocalBusy.current) {Text("Place order",color=Ink)}},
-            dismissButton={TextButton({review=null}){Text("Back to review",color=Ink)}})
+            dismissButton={TextButton({review=null},enabled=!busy){Text("Back to review",color=Ink)}})
     }
 }

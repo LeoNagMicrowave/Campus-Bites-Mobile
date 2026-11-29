@@ -4,13 +4,13 @@ Native Kotlin / Jetpack Compose classroom marketplace. All accounts, food listin
 
 ## Collaboration
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch/pull-request workflow and checks. Add this folder as an existing local repository in GitHub Desktop, then use Publish repository when you are ready. No remote repository is configured automatically.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch/pull-request workflow and checks. Add this folder as an existing local repository in GitHub Desktop. If an origin remote is already configured, commit your changes and use Push origin; use Publish repository only when setting up a repository without a remote.
 
 The Android entry point is app/src/main/java/com/campusbites/app/MainActivity.kt. Share source and Room schemas; generated APKs, caches and machine-specific settings are ignored.
 
 ## Build and run
 
-Open this folder in Android Studio and sync Gradle. Install Android SDK 37 (the installed platform is named android-37.0), accept its license, and use a compatible Gradle JDK. This project was built with JDK 26.0.2.1, Gradle 9.6.0, AGP 9.4.1, Kotlin Compose compiler 2.2.10 and Compose BOM 2026.02.01. It emits Java 11 bytecode. Minimum API 26; target/compile API 37.
+Open this folder in Android Studio and sync Gradle. Install Android SDK 37 (the installed platform is named android-37.0) and accept its license. The Gradle daemon is pinned to JDK 25 by gradle/gradle-daemon-jvm.properties; Gradle can provision that JDK using the configured download URLs. Android Studio's own runtime may use a different JDK version. The project uses Gradle 9.6.0, AGP 9.4.1, Kotlin Compose compiler 2.2.10 and Compose BOM 2026.02.01. It emits Java 11 bytecode. Minimum API 26; target/compile API 37.
 
 From PowerShell in the project folder:
 
@@ -21,13 +21,13 @@ From PowerShell in the project folder:
 .\gradlew.bat :app:connectedDebugAndroidTest
 ```
 
-The last task needs an unlocked emulator or device. The debug APK is app/build/outputs/apk/debug/app-debug.apk. Install it through Android Studio Run or adb install. Application ID: com.campusbites.app. First-time dependency resolution needs network access; normal app use does not.
+The last task needs an unlocked emulator or device. The debug APK is app/build/outputs/apk/debug/app-debug.apk. Install it through Android Studio Run or adb install. Application ID: com.campusbites.app. First-time JDK provisioning and dependency resolution need network access; normal app use does not.
 
 ## First run and classroom scenario
 
 1. CIIT and the required student email domain ciit.edu.ph are bundled in app/src/main/java/com/campusbites/app/config/SchoolConfig.kt. First run asks only for administrator credentials; school/domain fields are absent. Admin settings show the school policy read-only. New student registration requires an exact, case-insensitive @ciit.edu.ph domain, including when upgrading an installation with a blank or different legacy domain. Existing accounts and records remain intact. Email ownership is not verified.
 2. Register two fictitious students. Registration creates buyers only. Use different email addresses and student IDs.
-3. Applicant logs in, opens Sell Food, agrees to the displayed rules and applies.
+3. Applicant logs in and opens Sell Food. The tab shows a seller application with Proposed shop name, one or more Intended food categories, a “Why would you like to sell” response, and a required marketplace-rules checkbox. Submission switches the tab to Application under review; no listing tools are available yet.
 4. Log out; admin logs in and rejects the application with a reason. Applicant sees the reason and reapplies. Admin approves.
 5. Seller logs in, adds food and stock. Buyer logs in, selects quantity, reviews details and places a cash-on-pickup order.
 6. Seller accepts, prepares, marks ready, then confirms cash received and food handed over to complete. Buyer and seller can inspect history.

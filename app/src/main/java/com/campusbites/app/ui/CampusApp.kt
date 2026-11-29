@@ -1,6 +1,8 @@
 package com.campusbites.app.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Chat
@@ -66,23 +68,50 @@ fun CampusApp(vm: CampusViewModel) {
                 val start=if(admin) "dashboard" else "home"
                 val top=route in listOf("home","orders","sell","messages","profile","dashboard","students","applications","listings","adminOrders","logs","settings")
                 var requestBack by remember { mutableStateOf<(() -> Unit)?>(null) }
+                val registerBack=remember { { callback: (() -> Unit)? -> requestBack=callback } }
                 val drawer=rememberDrawerState(DrawerValue.Closed)
                 val scope=rememberCoroutineScope()
-                fun go(target: String) { nav.navigate(target) { launchSingleTop=true } }
+                fun go(target: String) {
+                    if(route==target) return
+                    nav.navigate(target) {
+                        if(!admin && target in listOf("home","orders","sell","messages","profile")) {
+                            popUpTo(start) {saveState=true}
+                            restoreState=true
+                        }
+                        if(admin && (target=="dashboard" || target.substringBefore("/") in
+                            listOf("students","applications","listings","adminOrders","logs","settings"))) {
+                            popUpTo("dashboard")
+                        }
+                        launchSingleTop=true
+                    }
+                }
                 ModalNavigationDrawer(drawerState=drawer,gesturesEnabled=admin,drawerContent={
                     if(admin) ModalDrawerSheet {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
                         Text("Campus Bites · Admin",Modifier.padding(24.dp),style=MaterialTheme.typography.titleLarge)
                         listOf("dashboard" to "Dashboard","students" to "Students","applications" to "Seller Applications","listings" to "Food Listings","adminOrders" to "Orders","logs" to "Activity Logs","settings" to "Settings").forEach { (target,label)->
-                            NavigationDrawerItem(label={Text(label)},selected=route==target,onClick={go(target);scope.launch {drawer.close()}},modifier=Modifier.padding(horizontal=12.dp))
+                            NavigationDrawerItem(label={Text(label)},selected=route.substringBefore("/")==target,onClick={go(target);scope.launch {drawer.close()}},modifier=Modifier.padding(horizontal=12.dp))
                         }
                         NavigationDrawerItem(label={Text("Logout")},selected=false,onClick=vm::logout,modifier=Modifier.padding(12.dp))
+                        }
                     }
                 }) {
                     Scaffold(topBar={
                         TopAppBar(title={ Text(if(admin) "Campus Bites · Admin" else "Campus Bites") },
                             navigationIcon={
-                                if(!top) IconButton({ requestBack?.invoke() ?: nav.popBackStack() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Back") }
+                                if(admin && route!="dashboard") IconButton({
+                                    val back=requestBack
+                                    if(back!=null) back()
+                                    else if(route=="order/{id}") nav.popBackStack()
+                                    else go("dashboard")
+                                }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Back") }
+                                else if(!top) IconButton({ requestBack?.invoke() ?: nav.popBackStack() }) { Icon(Icons.AutoMirrored.Outlined.ArrowBack,"Back") }
                                 else if(admin) IconButton({scope.launch {drawer.open()}}) {Icon(Icons.Outlined.Menu,"Open navigation")}
+                            },
+                            actions={
+                                if(admin && route!="dashboard") IconButton({scope.launch {drawer.open()}}) {
+                                    Icon(Icons.Outlined.Menu,"Open navigation")
+                                }
                             })
                     },bottomBar={
                         if(!admin && top && !wide) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
@@ -90,9 +119,7 @@ fun CampusApp(vm: CampusViewModel) {
                             val routes=listOf("home","orders","sell","messages","profile")
                             val icons=listOf(Icons.Outlined.Home,Icons.AutoMirrored.Outlined.ReceiptLong,Icons.Outlined.Storefront,Icons.AutoMirrored.Outlined.Chat,Icons.Outlined.Person)
                             routes.forEachIndexed { i,target->
-                                NavigationBarItem(selected=route==target,onClick={
-                                    nav.navigate(target) { popUpTo(start) { saveState=true }; launchSingleTop=true; restoreState=true }
-                                },icon={Icon(icons[i],null)},label={Text(labels[i])})
+                                NavigationBarItem(selected=route==target,onClick={go(target)},icon={Icon(icons[i],null)},label={Text(labels[i])})
                             }
                         }
                     }) { p->
@@ -108,7 +135,7 @@ fun CampusApp(vm: CampusViewModel) {
                             Column(Modifier.weight(1f)) {
                             Notice(notice,vm)
                             if(busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            CompositionLocalProvider(LocalBackInterceptor provides { requestBack=it }) {
+                            CompositionLocalProvider(LocalBackInterceptor provides registerBack) {
                             NavHost(nav,startDestination=start,modifier=Modifier.weight(1f)) {
                                 composable("home") { Marketplace(world) { go("product/"+it) } }
                                 composable("product/{id}") { ProductDetails(vm,world,it.arguments?.getString("id").orEmpty(),::go) }
@@ -122,9 +149,11 @@ fun CampusApp(vm: CampusViewModel) {
                                 composable("profile") { ProfileScreen(vm,world,::go) }
                                 composable("dashboard") { AdminDashboard(world,::go) }
                                 composable("students") { AdminStudents(vm,world) }
-                                composable("applications") { AdminApplications(vm,world) }
+                                composable("applications") { AdminApplications(vm,world,"Pending") }
+                                composable("applications/{status}") { AdminApplications(vm,world,it.arguments?.getString("status") ?: "Pending") }
                                 composable("listings") { AdminListings(vm,world) }
                                 composable("adminOrders") { OrdersList(world,"admin",::go) }
+                                composable("adminOrders/{status}") { OrdersList(world,"admin",::go,it.arguments?.getString("status")) }
                                 composable("logs") { AdminLogs(world) }
                                 composable("settings") { AdminSettings(vm,world) }
                             }

@@ -25,12 +25,13 @@ import kotlinx.coroutines.launch
 fun ProfileScreen(vm: CampusViewModel,w: World,go: (String)->Unit) {
     val me=w.me ?: return
     val seller=w.sellers.firstOrNull {it.userId==me.id}
+    val application=w.applications.firstOrNull {it.userId==me.id}
     Screen {
         Heading("Your profile")
         Panel(me.name) {
             Text(me.studentId.orEmpty()); Text(me.email)
             Status(if(seller==null) "Buyer" else "Approved seller")
-            if(seller==null) w.applications.firstOrNull()?.let { application->
+            if(seller==null) application?.let { application->
                 Text("Seller application",style=MaterialTheme.typography.labelLarge)
                 Status(application.status)
                 if(application.rejection.isNotBlank()) Text(application.rejection)
@@ -42,7 +43,12 @@ fun ProfileScreen(vm: CampusViewModel,w: World,go: (String)->Unit) {
             Text("Public listings · "+w.products.count {it.ownerId==me.id && w.orderable(it)})
         }
         Secondary("History") {go("history")}
-        Secondary(if(seller==null) "Apply to Sell" else "Open seller dashboard") {go("sell")}
+        Secondary(when {
+            seller!=null -> "Open seller dashboard"
+            application?.status=="Pending" -> "View application status"
+            application?.status=="Rejected" -> "Review application feedback"
+            else -> "Apply to Sell"
+        }) {go("sell")}
         Panel("Edit profile") {
             Form(listOf(Input("Full name",me.name))+(if(seller!=null) listOf(Input("Shop name",seller.shop)) else emptyList()),"Save profile") {v->
                 vm.action {profile(it,v[0],v.getOrElse(1){""})}

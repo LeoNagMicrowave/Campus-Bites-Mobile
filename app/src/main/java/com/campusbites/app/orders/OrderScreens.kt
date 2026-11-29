@@ -23,9 +23,9 @@ fun OrderCard(w: World,o: FoodOrder,open: ()->Unit) {
     }
 }
 @Composable
-fun OrdersList(w: World,mode: String,go: (String)->Unit) {
+fun OrdersList(w: World,mode: String,go: (String)->Unit,initialFilter: String? = null) {
     var tab by rememberSaveable {mutableStateOf("Purchases")}
-    var filter by rememberSaveable {mutableStateOf(if(mode=="history") "Completed" else if(mode=="admin") "All" else "Open")}
+    var filter by rememberSaveable {mutableStateOf(initialFilter ?: if(mode=="history") "Completed" else if(mode=="admin") "All" else "Open")}
     var query by rememberSaveable {mutableStateOf("")}
     val me=w.me ?: return
     val orders=w.orders.filter {o->
