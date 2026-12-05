@@ -24,7 +24,7 @@ abstract class SellerApplicationUiScenarios {
         compose.onNodeWithText("Password").performTextInput("Classroom 123")
         compose.onNodeWithText("Login",useUnmergedTree=true).performScrollTo().performClick()
         compose.waitUntil(15000) {
-            compose.onAllNodesWithText("Fresh from your campus").fetchSemanticsNodes().isNotEmpty() ||
+            compose.onAllNodesWithText("Browse food").fetchSemanticsNodes().isNotEmpty() ||
                 compose.onAllNodesWithText("Admin dashboard").fetchSemanticsNodes().isNotEmpty()
         }
     }
@@ -47,19 +47,19 @@ abstract class SellerApplicationUiScenarios {
         val model=CampusViewModel(app,service,db)
         try {
             compose.setContent {CampusTheme {CampusApp(model)}}
-            compose.waitUntil(10000) {compose.onAllNodesWithText("Fresh from your campus").fetchSemanticsNodes().isNotEmpty()}
-            compose.onNodeWithText("Sell Food").performClick()
-            compose.onNodeWithText("Become a campus seller").assertExists()
+            compose.waitUntil(10000) {compose.onAllNodesWithText("Browse food").fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithText("Sell").performClick()
+            compose.onNodeWithText("Seller application").assertExists()
             compose.onNodeWithText("Add listing").assertDoesNotExist()
             compose.onNodeWithText("Submit application").assertIsNotEnabled()
-            compose.onNodeWithText("Proposed shop name").performScrollTo().performTextInput("CIIT Lunch Club")
+            compose.onNodeWithText("Shop name").performScrollTo().performTextInput("CIIT Lunch Club")
             compose.onNode(hasText("Meals") and isToggleable()).performScrollTo().performClick()
             compose.onNodeWithText("Why would you like to sell").performScrollTo().performTextInput("I want to offer fresh meals to other CIIT students.")
             compose.onNodeWithText("Submit application").performScrollTo().assertIsNotEnabled()
             compose.onNode(hasText("I agree to the marketplace rules.") and isToggleable()).performScrollTo().performClick()
             compose.onNodeWithText("Submit application").performScrollTo().assertIsEnabled().performClick()
             compose.waitUntil(15000) {compose.onAllNodesWithText("Application under review").fetchSemanticsNodes().isNotEmpty()}
-            compose.onNode(hasText("Proposed shop name") and hasSetTextAction()).assertDoesNotExist()
+            compose.onNode(hasText("Shop name") and hasSetTextAction()).assertDoesNotExist()
             compose.onNodeWithText("Add listing").assertDoesNotExist()
             runBlocking {
                 cannotList(service)
@@ -78,7 +78,7 @@ abstract class SellerApplicationUiScenarios {
             compose.onNodeWithText("Seller Applications").performClick()
             compose.onNodeWithText("CIIT Lunch Club").performScrollTo().performClick()
             compose.onNodeWithText("Review seller application").assertExists()
-            compose.onNodeWithText("Why would you like to sell").assertExists()
+            compose.onNodeWithText("Why they want to sell").assertExists()
             compose.onNodeWithText("Marketplace rules agreed · version 1").performScrollTo().assertExists()
             compose.onNodeWithText("Approve seller").performScrollTo().performClick()
             compose.onNodeWithText("Confirm").performClick()
@@ -90,7 +90,7 @@ abstract class SellerApplicationUiScenarios {
             compose.onNodeWithContentDescription("Open navigation").performClick()
             compose.onNodeWithText("Logout").performScrollTo().performClick()
             loginThroughUi("alex@ciit.edu.ph")
-            compose.onNodeWithText("Sell Food").performClick()
+            compose.onNodeWithText("Sell").performClick()
             compose.onNodeWithText("CIIT Lunch Club").assertExists()
             compose.onNodeWithText("My Listings").performScrollTo().performClick()
             compose.onNodeWithText("My Listings").assertIsSelected()
@@ -115,7 +115,7 @@ abstract class SellerApplicationUiScenarios {
         compose.onNodeWithText(rejected.rejection).assertExists()
         compose.onNodeWithText("Add listing").assertDoesNotExist()
         compose.onNodeWithText("Apply again").performScrollTo().performClick()
-        compose.onNodeWithText("Proposed shop name").assertExists()
+        compose.onNodeWithText("Shop name").assertExists()
         compose.onNodeWithText("Submit application").performScrollTo().assertIsNotEnabled()
         compose.onNode(hasText("I agree to the marketplace rules.") and isToggleable()).assertIsOff()
         assertFalse(submitted)

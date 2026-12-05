@@ -1,13 +1,15 @@
 package com.campusbites.app.seller
 
 import com.campusbites.app.ui.*
-import com.campusbites.app.orders.OrderCard
+import com.campusbites.app.orders.OrderRow
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.*
@@ -36,39 +38,52 @@ fun SellerScreen(vm: CampusViewModel,w: World,go: (String)->Unit) {
         val products=w.products.filter {it.ownerId==me.id}
         val incoming=w.orders.filter {it.sellerId==me.id}
         Screen {
-            Heading(seller.shop,"Approved student seller")
-            Panel("Overview") {
-                Text("Completed sales · "+money(incoming.filter {it.status=="Completed"}.fold(0L){sum,o->Math.addExact(sum,o.total)}))
-                Text("Open incoming orders · "+incoming.count {it.status !in terminalStatuses})
-                Text("Public listings · "+products.count {w.orderable(it)})
-                Text("Available (>0) · "+products.count {it.availableStock>0}+" · Removed · "+products.count {it.removed}+" · Hidden · "+products.count {it.hidden})
-            }
-            Text("Manage your shop",style=MaterialTheme.typography.labelLarge)
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                listOf("Incoming Orders","My Listings").forEach {destination->
-                    FilterChip(selected=tab==destination,onClick={tab=destination},
-                        label={Text(destination)},modifier=Modifier.weight(1f))
+            Heading(seller.shop,"Your shop · approved seller")
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                listOf("Sales" to peso(incoming.filter {it.status=="Completed"}.fold(0L){sum,o->Math.addExact(sum,o.total)}),
+                    "Open orders" to incoming.count {it.status !in terminalStatuses}.toString(),
+                    "Live listings" to products.count {w.orderable(it)}.toString()).forEach {(label,value)->
+                    Panel(modifier=Modifier.weight(1f).fillMaxHeight(),padding=14.dp) {
+                        Text(label,style=MaterialTheme.typography.labelMedium,color=Muted)
+                        Text(value,style=MaterialTheme.typography.titleLarge)
+                    }
                 }
+            }
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                Pill("Incoming Orders",tab=="Incoming Orders",incoming.count {it.status !in terminalStatuses}) {tab="Incoming Orders"}
+                Pill("My Listings",tab=="My Listings",products.size) {tab="My Listings"}
             }
             if(tab=="Incoming Orders") {
                 var filter by rememberSaveable {mutableStateOf("Open")}
-                Choices("Status",listOf("Open","All")+orderStatuses,filter){filter=it}
+                Choices("",listOf("Open","All")+orderStatuses,filter){filter=it}
                 val orders=incoming.filter {filter=="All" || if(filter=="Open") it.status !in terminalStatuses else it.status==filter}
                     .sortedWith(compareBy<FoodOrder> {if(it.status=="Pending") 0 else 1}.thenBy {if(it.status=="Pending") it.placedAt else -it.placedAt}.thenBy {it.id})
-                if(orders.isEmpty()) Empty("No incoming orders")
-                orders.forEach {OrderCard(w,it){go("order/"+it.id)}}
+                if(orders.isEmpty()) Empty("No incoming orders","New orders from buyers will appear here.")
+                else Panel(padding=8.dp) {
+                    orders.forEach {o-> OrderRow(w,o,subtitle="for "+w.person(o.buyerId)?.name.orEmpty()+" · "+o.pickup+" · "+time(o.placedAt)) {go("order/"+o.id)} }
+                }
             } else {
-                Action("Add listing") {go("edit/new")}
+                Action("Add listing",icon=Icons.Outlined.Add) {go("edit/new")}
                 if(products.isEmpty()) Empty("Start your menu","Add your first food listing.")
                 products.forEach {p->key(p.id) {
-                    Panel(p.name) {
-                        FoodImage(p.image)
-                        Text(money(p.price)+" · "+p.availableStock+" available · "+p.reservedStock+" reserved")
-                        ListingStates(p,w)
-                        Secondary("Edit product") {go("edit/"+p.id)}
-                        StockEditor(vm,p)
+                    Panel {
+                        Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            FoodTile(p.category,p.image,Modifier.size(64.dp),iconSize=28.dp)
+                            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                                Row {
+                                    Text(p.name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
+                                    Text(peso(p.price),style=MaterialTheme.typography.titleMedium)
+                                }
+                                Text(p.availableStock.toString()+" left · "+p.reservedStock+" reserved · "+p.pickup,style=MaterialTheme.typography.bodySmall,color=Muted)
+                                FlowRow(horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) { ListingStates(p,w) }
+                            }
+                        }
+                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Secondary("Edit",modifier=Modifier.weight(1f)) {go("edit/"+p.id)}
+                            Box(Modifier.weight(1f)) {StockEditor(vm,p)}
+                        }
                         ConfirmAction(if(p.removed) "Restore listing" else "Remove listing",
-                            p.name+". Existing orders and reservations will stay unchanged.") {_,close->
+                            p.name+". Existing orders and reservations will stay unchanged.",danger=!p.removed) {_,close->
                             vm.action("Listing updated",close){removeProduct(it,p.id,!p.removed)}
                         }
                     }
@@ -80,17 +95,18 @@ fun SellerScreen(vm: CampusViewModel,w: World,go: (String)->Unit) {
 @Composable
 fun ListingStates(p: Product,w: World) {
     Status(if(p.removed) "Removed" else "Active")
-    if(p.hidden) {Status("Hidden");Text("Admin reason: "+p.hiddenReason)}
-    if(p.availableStock==0L) Text("Out of stock")
-    if(w.person(p.ownerId)?.active==false) Text("Seller suspended")
-    if(w.sellers.none {it.userId==p.ownerId}) Text("Seller approval required")
+    if(p.hidden) Status("Hidden")
+    if(p.availableStock==0L) Tag("Sold out")
+    if(w.person(p.ownerId)?.active==false) Status("Suspended")
+    if(w.sellers.none {it.userId==p.ownerId}) Tag("Seller approval required")
+    if(p.hidden && p.hiddenReason.isNotBlank()) Text("Admin reason: "+p.hiddenReason,style=MaterialTheme.typography.bodySmall,color=Red)
 }
 @Composable
 fun StockEditor(vm: CampusViewModel,p: Product) {
     var open by rememberSaveable {mutableStateOf(false)}
     var revision by rememberSaveable {mutableLongStateOf(p.inventoryRevision)}
     var stock by rememberSaveable {mutableStateOf(p.availableStock.toString())}
-    Secondary("Adjust available units") {revision=p.inventoryRevision;stock=p.availableStock.toString();open=true}
+    Secondary("Adjust stock") {revision=p.inventoryRevision;stock=p.availableStock.toString();open=true}
     val busy=LocalBusy.current
     if(open) AlertDialog(onDismissRequest={if(!busy) open=false},title={Text("Adjust inventory")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -134,7 +150,7 @@ fun ListingEditor(vm: CampusViewModel,w: World,id: String,back: ()->Unit) {
         val name=Field(Input("Product name",p?.name.orEmpty()),{dirty=true})
         val description=Field(Input("Description, ingredients and allergens",p?.description.orEmpty(),multiline=true),{dirty=true})
         Choices("Category",categories,category){category=it;dirty=true}
-        FoodImage(image)
+        FoodImage(image,category=category)
         Secondary("Choose food photo") {picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))}
         if(image!=null) Secondary("Remove photo") {image=null;dirty=true}
         Text("Optional JPEG, PNG or WebP · up to 10 MB · saved on this device")

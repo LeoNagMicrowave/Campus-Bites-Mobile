@@ -43,7 +43,7 @@ abstract class AccountUiScenarios {
         compose.onNodeWithText("Email").performTextInput("first@ciit.edu.ph")
         compose.onNodeWithText("Password").performTextInput("Classroom 123")
         compose.onNodeWithText("Login",useUnmergedTree=true).performScrollTo().performClick()
-        compose.waitUntil(15000) {compose.onAllNodesWithText("Fresh from your campus").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntil(15000) {compose.onAllNodesWithText("Browse food").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithText("Profile").performClick()
         compose.onNodeWithText("first@ciit.edu.ph").assertExists()
         compose.onNodeWithText("Logout").performScrollTo().performClick()
@@ -52,7 +52,7 @@ abstract class AccountUiScenarios {
         compose.onNodeWithText("Email").performTextInput("second@ciit.edu.ph")
         compose.onNodeWithText("Password").performTextInput("Classroom 123")
         compose.onNodeWithText("Login",useUnmergedTree=true).performScrollTo().performClick()
-        compose.waitUntil(15000) {compose.onAllNodesWithText("Fresh from your campus").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntil(15000) {compose.onAllNodesWithText("Browse food").fetchSemanticsNodes().isNotEmpty()}
         compose.onNodeWithText("Profile").performClick()
         compose.onNodeWithText("second@ciit.edu.ph").assertExists()
         compose.onNodeWithText("first@ciit.edu.ph").assertDoesNotExist()
@@ -66,16 +66,16 @@ abstract class AccountUiScenarios {
         val service=CampusService(db)
         val model=CampusViewModel(app,service,db)
         compose.setContent {CampusTheme {CampusApp(model)}}
-        compose.waitUntil(10000) {compose.onAllNodesWithText("Administrator details").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntil(10000) {compose.onAllNodesWithText("Create the administrator").fetchSemanticsNodes().isNotEmpty()}
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(4)
         compose.onNodeWithText("Campus name").assertDoesNotExist()
         compose.onNodeWithText("Student email domain (optional)").assertDoesNotExist()
-        compose.onNodeWithText("Administrator name").performTextInput("School Operator")
-        compose.onNodeWithText("Login email").performTextInput("operator@ciit.edu.ph")
+        compose.onNodeWithText("Full name").performTextInput("School Operator")
+        compose.onNodeWithText("Email").performTextInput("operator@ciit.edu.ph")
         compose.onNodeWithText("Password").performTextInput("Classroom 123")
         compose.onNodeWithText("Confirm password").performTextInput("Classroom 123")
         compose.onNodeWithText("Create administrator").performScrollTo().performClick()
-        compose.waitUntil(15000) {compose.onAllNodesWithText("Email").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntil(15000) {compose.onAllNodesWithText("Welcome back").fetchSemanticsNodes().isNotEmpty()}
         runBlocking {
             org.junit.Assert.assertEquals("CIIT",service.snapshot().settings!!.campus)
             org.junit.Assert.assertEquals("ciit.edu.ph",service.snapshot().settings!!.domain)
